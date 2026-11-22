@@ -1,0 +1,34 @@
+name: meditation
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: meditation
+      POSTGRES_USER: meditation
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-dev-password}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meditation -d meditation"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: >-
+        postgres://meditation:${DB_PASSWORD:-local-dev-password}@db:5432/meditation
+      JWT_SECRET: ${JWT_SECRET:-local-dev-secret-change-me}
+      PORT: 3000
+    ports:
+      # Лише localhost: емулятор Android бачить цю адресу як 10.0.2.2.
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
