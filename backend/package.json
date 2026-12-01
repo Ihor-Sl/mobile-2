@@ -4,14 +4,24 @@
   "private": true,
   "type": "module",
   "main": "src/server.js",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test"
+    "server:up": "docker compose -f docker-compose.yml -f docker-compose.server.yml up --build -d --wait",
+    "server:down": "docker compose -f docker-compose.yml -f docker-compose.server.yml down",
+    "server:logs": "docker compose -f docker-compose.yml -f docker-compose.server.yml logs -f api",
+    "server:backup": "docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db pg_dump -U meditation -Fc -f /backups/meditation.dump meditation",
+    "server:restore": "docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db pg_restore -U meditation -d meditation --clean --if-exists --single-transaction /backups/meditation.dump",
+    "test": "node --env-file-if-exists=.env --test",
+    "test:resilience": "node --env-file-if-exists=.env scripts/resilience.mjs",
+    "test:load": "node --env-file-if-exists=.env scripts/load.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.16.0"
   }

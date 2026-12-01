@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- HTTP дозволено лише для локального бекенду (адреса комп'ютера з емулятора). -->
+<!-- HTTP дозволено лише для локального бекенду: 10.0.2.2 — комп'ютер з емулятора, localhost — через adb reverse. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
     </domain-config>
 </network-security-config>

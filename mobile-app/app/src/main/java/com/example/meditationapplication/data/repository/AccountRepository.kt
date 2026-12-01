@@ -31,9 +31,12 @@ data class Account(
     val lastSyncAt: Long?,
 )
 
-enum class AuthResult { SUCCESS, EMAIL_TAKEN, WRONG_CREDENTIALS, INVALID_FORMAT, SERVER_UNAVAILABLE }
+enum class AuthResult {
+    SUCCESS, EMAIL_TAKEN, WRONG_CREDENTIALS, INVALID_FORMAT, TOO_MANY_ATTEMPTS, SERVER_UNAVAILABLE
+}
 enum class SyncResult { SUCCESS, NOT_SIGNED_IN, UNAUTHORIZED, RETRY, FAILED }
 enum class LogoutResult { DONE, HAS_UNSYNCED }
+enum class DeleteAccountResult { DONE, UNAUTHORIZED, FAILED }
 
 /** Акаунт і синхронізація локальної БД із сервером. */
 interface AccountRepository {
@@ -45,6 +48,9 @@ interface AccountRepository {
 
     /** Без [force] не видаляє дані, якщо частину не вдалося відправити на сервер. */
     suspend fun logout(force: Boolean = false): LogoutResult
+
+    /** Видаляє акаунт на сервері, а після успіху — його дані на пристрої. */
+    suspend fun deleteAccount(): DeleteAccountResult
 }
 
 private val Context.authStore: DataStore<Preferences> by preferencesDataStore(name = "auth")
@@ -86,9 +92,12 @@ class RemoteAccountRepository(
                     400 -> AuthResult.INVALID_FORMAT
                     401 -> AuthResult.WRONG_CREDENTIALS
                     409 -> AuthResult.EMAIL_TAKEN
+                    429 -> AuthResult.TOO_MANY_ATTEMPTS
                     else -> AuthResult.SERVER_UNAVAILABLE
                 }
             } catch (_: IOException) {
+                return@withLock AuthResult.SERVER_UNAVAILABLE
+            } catch (_: SerializationException) {
                 return@withLock AuthResult.SERVER_UNAVAILABLE
             }
             store.edit {
@@ -103,18 +112,41 @@ class RemoteAccountRepository(
     override suspend fun sync(): SyncResult = mutex.withLock { syncLocked() }
 
     override suspend fun logout(force: Boolean): LogoutResult = mutex.withLock {
-        if (!force) {
-            syncLocked()
-            if (sessionDao.getUnsynced().isNotEmpty() || favoriteDao.getUnsynced().isNotEmpty()) {
-                return@withLock LogoutResult.HAS_UNSYNCED
+        if (!force) syncLocked()
+        // Перевірка і очищення в одній транзакції: нова сесія не зникне між ними
+        val isCleared = database.withTransaction {
+            val hasUnsynced = sessionDao.getUnsynced().isNotEmpty() || favoriteDao.getUnsynced().isNotEmpty()
+            if (hasUnsynced && !force) {
+                false
+            } else {
+                sessionDao.clear()
+                favoriteDao.clear()
+                true
             }
+        }
+        if (!isCleared) return@withLock LogoutResult.HAS_UNSYNCED
+        store.edit { it.clear() }
+        LogoutResult.DONE
+    }
+
+    override suspend fun deleteAccount(): DeleteAccountResult = mutex.withLock {
+        val token = store.data.first()[AuthKeys.TOKEN]
+            ?: return@withLock DeleteAccountResult.UNAUTHORIZED
+        try {
+            api.deleteAccount("Bearer $token")
+        } catch (e: HttpException) {
+            if (e.code() != 401) return@withLock DeleteAccountResult.FAILED
+            store.edit { it.remove(AuthKeys.TOKEN) }
+            return@withLock DeleteAccountResult.UNAUTHORIZED
+        } catch (_: IOException) {
+            return@withLock DeleteAccountResult.FAILED
         }
         database.withTransaction {
             sessionDao.clear()
             favoriteDao.clear()
         }
         store.edit { it.clear() }
-        LogoutResult.DONE
+        DeleteAccountResult.DONE
     }
 
     private suspend fun syncLocked(): SyncResult {

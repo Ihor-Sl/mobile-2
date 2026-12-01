@@ -22,6 +22,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Адреса бекенду: за замовчуванням комп'ютер, на якому запущено емулятор.
+        // Інший сервер: ./gradlew assembleDebug -PbackendUrl=http://localhost:3000/
+        val backendUrl = providers.gradleProperty("backendUrl").getOrElse("http://10.0.2.2:3000/")
+        buildConfigField("String", "BACKEND_URL", "\"${backendUrl.trimEnd('/')}/\"")
     }
 
     buildTypes {
@@ -37,6 +42,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     androidResources {
         // mp3 і webp вже стиснуті

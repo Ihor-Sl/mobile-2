@@ -19,6 +19,9 @@ CREATE TABLE sessions (
     CHECK ((type = 'TIMER') = (meditation_id IS NULL))
 );
 
+-- Вибірка всіх сесій користувача в хронологічному порядку.
+CREATE INDEX sessions_user_started_idx ON sessions (user_id, started_at);
+
 -- deleted_at зберігає факт видалення, щоб він дійшов до інших пристроїв.
 CREATE TABLE favorites (
     user_id       BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,

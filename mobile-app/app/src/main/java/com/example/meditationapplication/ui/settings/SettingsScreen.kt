@@ -119,6 +119,7 @@ fun SettingsScreen(
                 onOpenAuth = onOpenAuth,
                 onSync = { withLocalNetwork(viewModel::syncNow) },
                 onLogout = { viewModel.logout() },
+                onDelete = viewModel::askDelete,
             )
 
             SectionTitle(stringResource(R.string.section_reminders))
@@ -195,6 +196,27 @@ fun SettingsScreen(
             },
         )
     }
+
+    if (state.confirmDelete) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDelete,
+            title = { Text(stringResource(R.string.delete_account_title)) },
+            text = { Text(stringResource(R.string.delete_account_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.dismissDelete()
+                        withLocalNetwork(viewModel::deleteAccount)
+                    },
+                ) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissDelete) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -203,6 +225,7 @@ private fun AccountSection(
     onOpenAuth: () -> Unit,
     onSync: () -> Unit,
     onLogout: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val account = state.account
     SectionTitle(stringResource(R.string.section_account))
@@ -250,6 +273,21 @@ private fun AccountSection(
             },
             colors = transparentListItem(),
             modifier = Modifier.clickable(enabled = !state.isBusy, onClick = onLogout),
+        )
+    }
+    if (account != null && !account.isSessionExpired) {
+        SettingsDivider()
+        ListItem(
+            headlineContent = {
+                Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error)
+            },
+            supportingContent = if (state.deleteFailed) {
+                { Text(stringResource(R.string.server_unavailable)) }
+            } else {
+                null
+            },
+            colors = transparentListItem(),
+            modifier = Modifier.clickable(enabled = !state.isBusy, onClick = onDelete),
         )
     }
     SettingsDivider()

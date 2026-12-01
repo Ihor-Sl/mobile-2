@@ -6,9 +6,10 @@ import com.example.meditationapplication.data.model.AppTheme
 import com.example.meditationapplication.data.model.UserSettings
 import com.example.meditationapplication.data.repository.Account
 import com.example.meditationapplication.data.repository.AccountRepository
+import com.example.meditationapplication.data.repository.DeleteAccountResult
 import com.example.meditationapplication.data.repository.LogoutResult
-import com.example.meditationapplication.data.repository.SyncResult
 import com.example.meditationapplication.data.repository.SettingsRepository
+import com.example.meditationapplication.data.repository.SyncResult
 import com.example.meditationapplication.service.ReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,12 +28,16 @@ data class SettingsUiState(
     val isBusy: Boolean = false,
     val syncFailed: Boolean = false,
     val confirmLogout: Boolean = false,
+    val confirmDelete: Boolean = false,
+    val deleteFailed: Boolean = false,
 )
 
 private data class AccountActions(
     val isBusy: Boolean = false,
     val syncFailed: Boolean = false,
     val confirmLogout: Boolean = false,
+    val confirmDelete: Boolean = false,
+    val deleteFailed: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -56,6 +61,8 @@ class SettingsViewModel(
             isBusy = action.isBusy,
             syncFailed = action.syncFailed,
             confirmLogout = action.confirmLogout,
+            confirmDelete = action.confirmDelete,
+            deleteFailed = action.deleteFailed,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState(appVersion = appVersion))
 
@@ -79,7 +86,7 @@ class SettingsViewModel(
 
     fun syncNow() {
         if (actions.value.isBusy) return
-        actions.update { it.copy(isBusy = true, syncFailed = false) }
+        actions.update { AccountActions(isBusy = true) }
         viewModelScope.launch {
             val result = accountRepository.sync()
             actions.update {
@@ -101,6 +108,19 @@ class SettingsViewModel(
     }
 
     fun dismissLogout() = actions.update { it.copy(confirmLogout = false) }
+
+    fun askDelete() = actions.update { it.copy(confirmDelete = true, deleteFailed = false) }
+
+    fun dismissDelete() = actions.update { it.copy(confirmDelete = false) }
+
+    fun deleteAccount() {
+        if (actions.value.isBusy) return
+        actions.update { AccountActions(isBusy = true) }
+        viewModelScope.launch {
+            val result = accountRepository.deleteAccount()
+            actions.update { AccountActions(deleteFailed = result == DeleteAccountResult.FAILED) }
+        }
+    }
 
     /** Зберігаємо значення, після чого переплановуємо або скасовуємо щоденне завдання. */
     private suspend fun updateReminder(enabled: Boolean, time: LocalTime) {

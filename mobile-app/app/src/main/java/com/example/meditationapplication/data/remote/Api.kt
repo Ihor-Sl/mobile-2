@@ -1,5 +1,6 @@
 package com.example.meditationapplication.data.remote
 
+import com.example.meditationapplication.BuildConfig
 import com.example.meditationapplication.data.db.FavoriteEntity
 import com.example.meditationapplication.data.db.SessionEntity
 import com.example.meditationapplication.data.model.SessionType
@@ -10,6 +11,7 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
@@ -58,6 +60,9 @@ interface MeditationApi {
 
     @POST("sync")
     suspend fun sync(@Header("Authorization") authorization: String, @Body body: SyncPayload): SyncPayload
+
+    @DELETE("account")
+    suspend fun deleteAccount(@Header("Authorization") authorization: String)
 }
 
 /** Сторонній сервіс ZenQuotes: додаток звертається до нього напряму. */
@@ -67,8 +72,6 @@ interface QuoteApi {
 }
 
 object Network {
-    /** 10.0.2.2 — адреса комп'ютера, на якому запущено емулятор. */
-    private const val BACKEND_URL = "http://10.0.2.2:3000/"
     private const val QUOTES_URL = "https://zenquotes.io/"
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -83,7 +86,7 @@ object Network {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
-    fun meditationApi(): MeditationApi = retrofit(BACKEND_URL).create(MeditationApi::class.java)
+    fun meditationApi(): MeditationApi = retrofit(BuildConfig.BACKEND_URL).create(MeditationApi::class.java)
 
     fun quoteApi(): QuoteApi = retrofit(QUOTES_URL).create(QuoteApi::class.java)
 }

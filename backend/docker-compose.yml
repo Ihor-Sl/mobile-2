@@ -1,8 +1,10 @@
+# Базова конфігурація: API і PostgreSQL. Для сервера додайте docker-compose.server.yml.
 name: meditation
 
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: meditation
       POSTGRES_USER: meditation
@@ -18,14 +20,26 @@ services:
 
   api:
     build: .
+    restart: unless-stopped
     environment:
+      NODE_ENV: development
       DATABASE_URL: >-
         postgres://meditation:${DB_PASSWORD:-local-dev-password}@db:5432/meditation
       JWT_SECRET: ${JWT_SECRET:-local-dev-secret-change-me}
       PORT: 3000
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      LOGIN_ATTEMPTS: ${LOGIN_ATTEMPTS:-10}
+      AUTH_REQUESTS: ${AUTH_REQUESTS:-300}
     ports:
-      # Лише localhost: емулятор Android бачить цю адресу як 10.0.2.2.
-      - "127.0.0.1:3000:3000"
+      # За замовчуванням лише localhost: емулятор Android бачить цю адресу як 10.0.2.2.
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      start_interval: 1s
     depends_on:
       db:
         condition: service_healthy

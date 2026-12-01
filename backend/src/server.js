@@ -1,24 +1,26 @@
-import express from 'express';
-import { authRouter, requireAuth } from './auth.js';
+import { app } from './app.js';
+import { config } from './config.js';
 import { pool } from './db.js';
-import { syncHandler } from './sync.js';
 
-const app = express();
-app.use(express.json({ limit: '5mb' }));
+const SHUTDOWN_TIMEOUT_MS = 8_000;
 
-app.get('/health', async (_req, res) => {
-  await pool.query('SELECT 1');
-  res.json({ status: 'ok' });
-});
-app.use('/auth', authRouter);
-app.post('/sync', requireAuth, syncHandler);
-
-app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
-app.use((err, _req, res, _next) => {
-  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  if (status === 500) console.error(err);
-  res.status(status).json({ error: status === 500 ? 'server_error' : 'bad_request' });
+const server = app.listen(config.port, (error) => {
+  if (error) throw error;
+  console.log(`API listening on port ${config.port}`);
 });
 
-const port = Number(process.env.PORT ?? 3000);
-app.listen(port, () => console.log(`API listening on port ${port}`));
+/** Завершує поточні запити, закриває з'єднання з БД і лише потім зупиняє процес. */
+function shutdown(signal) {
+  console.log(`${signal} received, shutting down`);
+  setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
+  // З'єднання keep-alive закриваються, щойно на них завершиться поточний запит
+  setInterval(() => server.closeIdleConnections(), 100).unref();
+  server.close(async () => {
+    await pool.end();
+    console.log('server stopped');
+    process.exit(0);
+  });
+}
+
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);

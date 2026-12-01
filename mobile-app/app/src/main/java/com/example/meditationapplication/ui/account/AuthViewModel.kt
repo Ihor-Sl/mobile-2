@@ -53,6 +53,7 @@ class AuthViewModel(private val accountRepository: AccountRepository) : ViewMode
                         AuthResult.EMAIL_TAKEN -> R.string.auth_error_email_taken
                         AuthResult.WRONG_CREDENTIALS -> R.string.auth_error_wrong
                         AuthResult.INVALID_FORMAT -> R.string.auth_error_format
+                        AuthResult.TOO_MANY_ATTEMPTS -> R.string.auth_error_too_many
                         AuthResult.SERVER_UNAVAILABLE -> R.string.server_unavailable
                     },
                 )
